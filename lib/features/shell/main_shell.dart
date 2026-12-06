@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:home_widget/home_widget.dart';
+import 'package:path/path.dart' show basename;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +10,9 @@ import '../../app/routes.dart';
 import '../../core/errors.dart';
 import '../../data/repositories/library_repository.dart';
 import '../../services/home_widget_service.dart';
+import '../../services/import_service.dart';
+import '../../services/open_with_service.dart';
+import '../import/import_actions.dart';
 
 import '../../core/design/palette.dart';
 import '../../core/design/tokens.dart';
@@ -46,6 +50,25 @@ class _MainShellState extends State<MainShell> {
     if (!Platform.isAndroid) return;
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_openFromWidget).catchError((_) {});
     _widgetClicks = HomeWidget.widgetClicked.listen(_openFromWidget, onError: (_) {});
+    // « Ouvrir avec » / « Partager » depuis une autre application.
+    OpenWithService.listen(_openFromFiles).then(_openFromFiles).catchError((_) {});
+  }
+
+  /// Importe les fichiers reçus puis ouvre directement le livre s'il est seul.
+  Future<void> _openFromFiles(List<String> paths) async {
+    if (paths.isEmpty || !mounted) return;
+    final sources = [for (final path in paths) ImportSource(name: basename(path), path: path)];
+    try {
+      final items = await ImportActions.run(context, sources);
+      final book = items.length == 1 ? items.single.book : null;
+      if (book == null || !mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      await Routes.reader(context, book);
+    } finally {
+      for (final path in paths) {
+        OpenWithService.discard(path);
+      }
+    }
   }
 
   Future<void> _openFromWidget(Uri? uri) async {
@@ -59,6 +82,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     _widgetClicks?.cancel();
+    OpenWithService.stop();
     super.dispose();
   }
 
