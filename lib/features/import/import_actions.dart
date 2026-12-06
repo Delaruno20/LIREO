@@ -34,7 +34,7 @@ abstract final class ImportActions {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FileManagerScreen()));
 
   /// Lance l'import et affiche la progression dans une feuille.
-  static Future<void> run(BuildContext context, List<ImportSource> sources) async {
+  static Future<List<ImportItem>> run(BuildContext context, List<ImportSource> sources) async {
     final importer = context.read<ImportService>();
     final future = importer.enqueue(sources);
     showModalBottomSheet<void>(context: context, builder: (_) => const ImportProgressSheet());
@@ -48,6 +48,7 @@ abstract final class ImportActions {
       if (failed > 0) '$failed échec${failed > 1 ? 's' : ''}',
     ];
     if (parts.isNotEmpty) AppError.toast(parts.join(' · '));
+    return items;
   }
 
   /// Menu d'import : sélecteur natif ou gestionnaire de fichiers intégré.
